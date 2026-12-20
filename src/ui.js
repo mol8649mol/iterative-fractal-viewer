@@ -245,7 +245,10 @@
 
   // ---------- 控件 ----------
   function applyPreset(i) {
-    var p = PRESETS[i][1]; Object.assign(S, p); if (p.view) S.view = Object.assign({}, p.view);
+    // 未在预设里写出的字段回到默认值（清掉上一个预设残留的 plane/cval/z0）；颜色等外观偏好保留
+    var p = PRESETS[i][1], base = Object.assign({}, DEF, { pal: S.pal, cycle: S.cycle, interior: S.interior, mode: S.mode }, p), k;
+    for (k in base) if (Object.prototype.hasOwnProperty.call(base, k)) S[k] = base[k];
+    S.view = Object.assign({}, p.view || DEF.view);
     writeInputs(); compile(); A.cancel(); request();
   }
   function bindInputs() {
@@ -313,8 +316,8 @@
 
   // ---------- 启动 ----------
   function start() {
-    Object.keys(FZ.PALETTES).forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = k; $('f-pal').appendChild(o); });
     PRESETS.forEach(function (p, i) { var o = document.createElement('option'); o.value = i; o.textContent = p[0]; $('f-preset').appendChild(o); });
+    Object.keys(FZ.PALETTES || {}).forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = k; $('f-pal').appendChild(o); });
     writeInputs(); bindInputs();
     if (!FZG.init(cvgl)) $('f-mode').value = S.mode = 'cpu';
     if (FZG.glOK()) FZG.palette(FZ.bakePalette(FZ.PALETTES[S.pal] || FZ.PALETTES['蓝橙']));

@@ -5223,13 +5223,12 @@ body.nopanel #b-panel { display: inline-block; }
     var neg = k < 0, r, b;
     if (neg) k = -k;
     if (k === 0) return N(1);
-    if (k > 64) return C('exp', [B('*', N(neg ? -k : k), C('log', [base]))]); // 大指数直接走 exp(k*log(z))；IR 里没有 pow 操作
-
+    if (k > 1e6) return C('exp', [B('*', N(neg ? -k : k), C('log', [base]))]); // 超大指数走 exp(k·log z)；整数指数用平方求幂，精确且在 z=0 处有定义
     r = null;
     b = base;
     while (k > 0) {
       if (k & 1) r = r ? B('*', r, b) : b;
-      k >>= 1;
+      k = Math.floor(k / 2);
       if (k) b = B('*', b, b);
     }
     return neg ? B('/', N(1), r) : r;
@@ -5971,9 +5970,9 @@ body.nopanel #b-panel { display: inline-block; }
         for (n = 0; ; n++) {
           vx = z[0].toSignificantDigits(12).toString(); vy = z[1].toSignificantDigits(12).toString();
           if (vals.length < 8) vals.push([vx, vy]);
+          if (!z[0].isFinite() || !z[1].isFinite()) { res[0] = 3; res[1] = n; break; }
           q = z[0].times(z[0]).plus(z[1].times(z[1]));
           if (q.gt(m.R2)) { res[0] = 0; res[1] = n; break; }
-          if (!z[0].isFinite() || !z[1].isFinite()) { res[0] = 3; break; }
           if (m.P.interior === 1 && n >= 8 && (n & 7) === 0) {
             // 与 FZ.perCheck 同一判据（Decimal 版）：距离连续缩小两次的周期里取最小的，它还要连续两次小于容差；
             // 没有则看已跌到舍入噪声以下（或恰好重复）的最小周期。逗留在排斥周期上的点每 8 步距离增大，计数会被清零
@@ -6943,7 +6942,10 @@ body.nopanel #b-panel { display: inline-block; }
 
   // ---------- 控件 ----------
   function applyPreset(i) {
-    var p = PRESETS[i][1]; Object.assign(S, p); if (p.view) S.view = Object.assign({}, p.view);
+    // 未在预设里写出的字段回到默认值（清掉上一个预设残留的 plane/cval/z0）；颜色等外观偏好保留
+    var p = PRESETS[i][1], base = Object.assign({}, DEF, { pal: S.pal, cycle: S.cycle, interior: S.interior, mode: S.mode }, p), k;
+    for (k in base) if (Object.prototype.hasOwnProperty.call(base, k)) S[k] = base[k];
+    S.view = Object.assign({}, p.view || DEF.view);
     writeInputs(); compile(); A.cancel(); request();
   }
   function bindInputs() {
@@ -7011,8 +7013,8 @@ body.nopanel #b-panel { display: inline-block; }
 
   // ---------- 启动 ----------
   function start() {
-    Object.keys(FZ.PALETTES).forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = k; $('f-pal').appendChild(o); });
     PRESETS.forEach(function (p, i) { var o = document.createElement('option'); o.value = i; o.textContent = p[0]; $('f-preset').appendChild(o); });
+    Object.keys(FZ.PALETTES || {}).forEach(function (k) { var o = document.createElement('option'); o.value = k; o.textContent = k; $('f-pal').appendChild(o); });
     writeInputs(); bindInputs();
     if (!FZG.init(cvgl)) $('f-mode').value = S.mode = 'cpu';
     if (FZG.glOK()) FZG.palette(FZ.bakePalette(FZ.PALETTES[S.pal] || FZ.PALETTES['蓝橙']));

@@ -38,8 +38,8 @@
 - `dist/迭代可视化.html`：成品，由 `build.mjs` 生成，不要手改
 - `src/`：源码。`template.html` 页面骨架；`core-parse.js` 公式转语法树和中间表示；`core-gen.js` 中间表示转 JS 代码；`core-glsl.js` 中间表示转 GLSL；`core-num.js` 参考轨道、摄动迭代、周期检测、着色；`gpu.js` WebGL2 渲染；`worker.js` CPU 渲染的 Worker；`app.js` 视图与调度；`ui.js` 界面与交互
 - `vendor/decimal.js/`：decimal.js 10.6.0
-- `test/`：测试；`shots/`：测试截图
-- `tools/`：无头 Chrome 驱动 `headless.mjs`、离线着色器编译器 `glslang/`
+- `test/`：测试；截图由 `browser.test.mjs` 运行时写到 `shots/`（不入库）
+- `tools/`：无头 Chrome 驱动 `headless.mjs`、离线着色器编译器 `glslang/`（仅 Windows 二进制）
 
 ## 构建与测试
 
@@ -63,11 +63,11 @@ node test/browser.test.mjs
 
 ## 许可
 
-本项目以 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE) 发布，见根目录 `LICENSE`。
+本项目以 [MIT + NO CLAUDE License（MITNC-1.0）](LICENSE) 发布，条款见根目录 `LICENSE`（SPDX 标识符 `LicenseRef-MITNC-1.0`）。它是在 MIT 许可基础上加入对 Anthropic, PBC 及其关联方的排除，不属于 OSI 认可的开源许可。第三方组件各自保留原许可，见下节。
 
 ## 第三方代码
 
 - `vendor/decimal.js/`：decimal.js 10.6.0，MIT 许可，见 `vendor/decimal.js/LICENCE.md`；单独保留原许可，不受本项目许可影响。
-- `tools/glslang/`：glslang-validator-prebuilt-predownloaded 0.0.2，MIT 许可，仅用于离线着色器校验，不进入成品。
+- `tools/glslang/`：glslang-validator-prebuilt-predownloaded 0.0.2，MIT 许可，仅用于离线着色器校验，不进入成品。仓库只带 Windows 版可执行文件；其它平台可从该 npm 包取对应二进制或把路径写进 `GLSLANG` 环境变量，找不到时该项测试会明确提示并跳过。
 
 其余均为自己编写。

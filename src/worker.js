@@ -68,9 +68,9 @@
         for (n = 0; ; n++) {
           vx = z[0].toSignificantDigits(12).toString(); vy = z[1].toSignificantDigits(12).toString();
           if (vals.length < 8) vals.push([vx, vy]);
+          if (!z[0].isFinite() || !z[1].isFinite()) { res[0] = 3; res[1] = n; break; }
           q = z[0].times(z[0]).plus(z[1].times(z[1]));
           if (q.gt(m.R2)) { res[0] = 0; res[1] = n; break; }
-          if (!z[0].isFinite() || !z[1].isFinite()) { res[0] = 3; break; }
           if (m.P.interior === 1 && n >= 8 && (n & 7) === 0) {
             // 与 FZ.perCheck 同一判据（Decimal 版）：距离连续缩小两次的周期里取最小的，它还要连续两次小于容差；
             // 没有则看已跌到舍入噪声以下（或恰好重复）的最小周期。逗留在排斥周期上的点每 8 步距离增大，计数会被清零

@@ -158,13 +158,12 @@
     var neg = k < 0, r, b;
     if (neg) k = -k;
     if (k === 0) return N(1);
-    if (k > 64) return C('exp', [B('*', N(neg ? -k : k), C('log', [base]))]); // 大指数直接走 exp(k*log(z))；IR 里没有 pow 操作
-
+    if (k > 1e6) return C('exp', [B('*', N(neg ? -k : k), C('log', [base]))]); // 超大指数走 exp(k·log z)；整数指数用平方求幂，精确且在 z=0 处有定义
     r = null;
     b = base;
     while (k > 0) {
       if (k & 1) r = r ? B('*', r, b) : b;
-      k >>= 1;
+      k = Math.floor(k / 2);
       if (k) b = B('*', b, b);
     }
     return neg ? B('/', N(1), r) : r;
