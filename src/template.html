@@ -1,0 +1,113 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>迭代可视化 · 任意精度分形浏览器</title>
+<style>
+:root { color-scheme: dark; --bg: #0d0f14; --panel: #161a22; --line: #2a3040; --fg: #d8dce6; --dim: #8b93a7; --acc: #5aa9e6; }
+* { box-sizing: border-box; }
+html, body { height: 100%; margin: 0; background: var(--bg); color: var(--fg); font: 14px/1.5 system-ui, "Microsoft YaHei", sans-serif; }
+#wrap { display: flex; height: 100%; }
+#panel { width: 300px; flex: none; overflow-y: auto; background: var(--panel); border-right: 1px solid var(--line); padding: 12px 14px 24px; }
+body.nopanel #panel { display: none; }
+#stage { position: relative; flex: 1; min-width: 0; overflow: hidden; background: #000; cursor: crosshair; user-select: none; touch-action: none; }
+#cv2d, #cvgl { position: absolute; inset: 0; width: 100%; height: 100%; display: block; }
+#prog { position: absolute; left: 0; top: 0; height: 3px; width: 0; background: var(--acc); transition: width .12s; }
+#bar { position: absolute; left: 10px; top: 8px; display: flex; gap: 6px; flex-wrap: wrap; }
+#bar button, #tip { background: rgba(22,26,34,.88); color: var(--fg); border: 1px solid var(--line); border-radius: 6px; }
+button { font: inherit; color: var(--fg); background: #1f2530; border: 1px solid var(--line); border-radius: 6px; padding: 5px 11px; cursor: pointer; }
+button:hover { border-color: var(--acc); }
+#status { position: absolute; right: 10px; bottom: 8px; background: rgba(22,26,34,.88); border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; font-size: 12px; color: var(--dim); max-width: 70%; text-align: right; }
+#status b { color: var(--fg); font-weight: 500; }
+#tip { position: absolute; left: 12px; bottom: 12px; max-width: 420px; padding: 8px 12px; font-size: 13px; display: none; cursor: pointer; }
+.mono { font-family: Consolas, monospace; font-size: 12px; color: var(--dim); }
+.box { position: absolute; border: 1px solid var(--acc); background: rgba(90,169,230,.15); pointer-events: none; }
+#flash { position: absolute; left: 50%; top: 14px; transform: translateX(-50%); background: #1f2530; border: 1px solid var(--line); border-radius: 6px; padding: 4px 12px; display: none; }
+h1 { font-size: 16px; margin: 0 0 10px; font-weight: 600; }
+h2 { font-size: 13px; margin: 16px 0 6px; color: var(--dim); font-weight: 600; letter-spacing: .04em; }
+.row { margin: 7px 0; }
+.row label { display: block; font-size: 12px; color: var(--dim); margin-bottom: 2px; }
+input[type=text], input[type=number], select { width: 100%; font: inherit; font-family: Consolas, monospace; color: var(--fg); background: #0b0d12; border: 1px solid var(--line); border-radius: 6px; padding: 5px 8px; }
+input[type=text]:focus, input[type=number]:focus, select:focus { outline: none; border-color: var(--acc); }
+input[type=range] { width: 78%; vertical-align: middle; }
+.grid { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.grid3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.hint { font-size: 12px; color: var(--dim); margin-top: 4px; }
+#err { display: none; margin: 8px 0; padding: 6px 10px; border-radius: 6px; background: #3a1a1a; color: #ffb4b4; font-size: 13px; }
+dialog { background: var(--panel); color: var(--fg); border: 1px solid var(--line); border-radius: 10px; max-width: 640px; padding: 18px 22px; }
+dialog::backdrop { background: rgba(0,0,0,.6); }
+dialog h3 { margin: 10px 0 4px; font-size: 14px; }
+dialog p, dialog li { font-size: 13px; color: var(--fg); }
+code { font-family: Consolas, monospace; background: #0b0d12; padding: 1px 5px; border-radius: 4px; font-size: 12.5px; }
+#b-panel { position: absolute; left: 10px; top: 8px; display: none; }
+body.nopanel #b-panel { display: inline-block; }
+#panel .close { float: right; padding: 0 8px; line-height: 24px; }
+</style>
+</head>
+<body>
+<div id="wrap">
+  <aside id="panel">
+    <button class="close" id="b-panel-x" title="收起面板 (H 键显示帮助，点右上角按钮展开)">×</button>
+    <h1>迭代可视化</h1>
+    <div id="err"></div>
+    <div class="row"><label>预设</label><select id="f-preset"><option value="">— 选择一个例子 —</option></select></div>
+    <h2>迭代式</h2>
+    <div class="row"><label>z<sub>n+1</sub> = f(z, c, n)</label><input type="text" id="f-formula" spellcheck="false"></div>
+    <div class="row" id="row-z0"><label>初值 z₀（可含 c）</label><input type="text" id="f-z0" spellcheck="false"></div>
+    <div class="row"><label>画哪个变量的平面</label><select id="f-plane"><option value="c">c（参数平面，z₀ 为初值）</option><option value="z0">z₀（朱利亚模式，c 取下面的常数）</option></select></div>
+    <div class="row" id="row-cval" style="display:none"><label>常数 c（朱利亚模式）</label><input type="text" id="f-cval" spellcheck="false" placeholder="-0.8+0.156i"></div>
+    <h2>迭代与判定</h2>
+    <div class="grid">
+      <div class="row"><label>最大迭代次数<br><span class="hint">0 = 按缩放深度自动</span></label><input type="number" id="f-N" min="0" max="2000000" step="100"></div>
+      <div class="row"><label>逃逸半径 R</label><input type="number" id="f-R" min="0.01" step="0.1"></div>
+    </div>
+    <div class="row"><label>未逃逸点的着色</label><select id="f-interior"><option value="1">按周期（检出周期环，显示周期与收敛快慢）</option><option value="2">按辐角（相位着色）</option><option value="0">纯黑</option></select></div>
+    <h2>颜色</h2>
+    <div class="row"><select id="f-pal"></select></div>
+    <div class="row"><label>循环长度 <span id="f-cycle-v">48</span>（每多少次迭代循环一轮颜色）</label><input type="range" id="f-cycle" min="4" max="400" step="1"></div>
+    <h2>渲染</h2>
+    <div class="row"><select id="f-mode"><option value="auto">自动（按缩放深度选择）</option><option value="gpu">尽量用 GPU</option><option value="cpu">CPU 精确模式（慢，任意精度）</option></select></div>
+    <div class="hint">缩放越深，坐标需要的位数越多：放大约 10<sup>3</sup> 以内 GPU 单精度直算；到约 10<sup>25</sup> 用 GPU 摄动法（快，但有少量像素级噪声）；更深自动切换到 CPU 任意精度摄动法（坐标与参考轨道按需计算到几十、几百位）。</div>
+    <div class="grid3" style="margin-top:10px">
+      <button id="b-zin" title="快捷键 +">放大</button><button id="b-zout" title="快捷键 -">缩小</button><button id="b-reset" title="快捷键 R">复位</button>
+    </div>
+    <div class="grid3" style="margin-top:6px">
+      <button id="b-back">后退</button><button id="b-png" title="快捷键 S">存 PNG</button><button id="b-link">复制链接</button>
+    </div>
+    <h2>操作</h2>
+    <div class="hint">滚轮：以鼠标为中心缩放 · 拖动：平移 · Shift+拖动 或 右键拖动：框选放大 · 单击：用任意精度计算该点的轨道 · 双击：放大 4 倍</div>
+  </aside>
+  <main id="stage">
+    <canvas id="cv2d"></canvas><canvas id="cvgl" style="display:none"></canvas>
+    <div id="prog"></div>
+    <div id="bar"><button id="b-panel" title="展开面板">☰ 面板</button><button id="b-help" title="快捷键 H">帮助 / 公式语法</button></div>
+    <div id="flash"></div>
+    <div id="tip"></div>
+    <div id="status"><b id="s-r"></b> · <span id="s-ms"></span><br><span class="mono">中心 <span id="s-x"></span> <span id="s-y"></span>i<br>视野宽 <span id="s-w"></span> · 放大 <span id="s-zoom"></span><br>迭代 <span id="s-n"></span> · 参考精度 <span id="s-digits"></span></span></div>
+  </main>
+</div>
+<dialog id="help">
+  <h3>这是什么</h3>
+  <p>对复平面上的每个点 c（或 z₀），从 z₀ 出发反复代入迭代式 z<sub>n+1</sub> = f(z<sub>n</sub>)，按结果着色：<b>逃逸</b>（|z| 超过 R）按逃逸快慢上色；<b>没逃逸</b>的点可按检出的周期环或辐角上色。任何迭代式都能画，不产生分形也能看到收敛结构。</p>
+  <h3>公式语法</h3>
+  <ul>
+    <li>变量 <code>z</code>、<code>c</code>、<code>n</code>（第几步）；常数 <code>i</code>、<code>pi</code>、<code>e</code>；虚数如 <code>-0.8+0.156i</code>、<code>2i</code>。</li>
+    <li>运算 <code>+ - * / ^</code>，乘号可省略：<code>2z</code>、<code>z c</code>、<code>(z+1)(z-1)</code>；<code>-z^2</code> 等于 <code>-(z^2)</code>；也认 <code>z²</code>、全角字符。</li>
+    <li>函数：<code>sqrt sqr(z)=z^2 cbrt exp log ln log10 log2 pow(a,b) sin cos tan asin acos atan sinh cosh tanh asinh acosh atanh sec csc cot abs(模) arg(辐角) re im conj floor ceil round sign frac</code>。</li>
+    <li>例子：<code>z^2+c</code>、<code>z^3-c</code>、<code>sin(z)+c</code>、<code>z-(z^3-1)/(3*z^2)</code>、<code>conj(z)^2+c</code>、<code>z/2+c</code>、<code>c*z*(1-z)</code>、<code>z^2+c*n/50</code>。</li>
+  </ul>
+  <h3>精度说明</h3>
+  <ul>
+    <li>视图坐标始终按需要的位数用十进制任意精度保存，放大多少倍都不会“糊成方块”。</li>
+    <li>深缩放用摄动法：参考轨道用任意精度计算，每个像素只算相对参考点的微小偏差。偏差大的像素会自动换参考点重算（状态栏显示“几轮参考点”）。</li>
+    <li>单击画布可用任意精度算出该点的真实轨道，用来核对画面。</li>
+    <li>放得很深时迭代次数会很大，渲染需要时间；状态栏显示进度。</li>
+  </ul>
+  <h3>快捷键</h3>
+  <p><code>+ / -</code> 缩放 · 方向键平移 · <code>R</code> 复位 · <code>S</code> 存图 · <code>H</code> 帮助</p>
+  <form method="dialog"><button>关闭</button></form>
+</dialog>
+<!--SCRIPTS-->
+</body>
+</html>
